@@ -1,6 +1,6 @@
 // Service Worker: App offline verfügbar machen. Bei jeder Änderung VERSION erhöhen.
 const PREFIX = 'rezeptapp-familie-';
-const VERSION = PREFIX + 'v2.1.0';
+const VERSION = PREFIX + 'v2.1.1';
 const CORE = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/diet.js', 'js/styles.js', 'js/nav.js', 'js/ui.js', 'js/db.js', 'js/store.js', 'js/recipes.js', 'js/planner.js', 'js/weather.js',
@@ -9,7 +9,8 @@ const CORE = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)));
+  // cache: 'reload' umgeht den Browser-Cache, sonst landen evtl. alte Dateien im neuen Cache
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE.map((u) => new Request(u, { cache: 'reload' })))));
 });
 self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });
 self.addEventListener('activate', (e) => {
