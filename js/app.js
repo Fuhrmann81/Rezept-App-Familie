@@ -1,13 +1,14 @@
 // Rezept-App – Hauptdatei: Shell, Wochenplan, Rezepte, Einkauf, Favoriten, Einstellungen
-import { $, $$, esc, attr, modal, toast, confirmDlg, promptDlg, todayKey, addDays, fmtDate, pickFile, shareFile, debounce } from './ui.js';
+import { $, $$, esc, attr, modal, toast, confirmDlg, promptDlg, todayKey, addDays, fmtDate, pickFile, shareFile, debounce, uid } from './ui.js';
 import * as S from './store.js';
 import { route, go, match, current, query, setRenderer, refresh } from './nav.js';
 import * as P from './planner.js';
 import { PROTEINS, DEVICES, DEVICE_GROUPS, SEASONS, COST_LABEL, TAGS, CAT_NAMES, CAT_ORDER, emoji, fmtQty, parseIng, category, isPantry } from './recipes.js';
 import { refreshWeather, wxIcon, wxText, geocode } from './weather.js';
+import { STYLES, matchStyle, styleLabel, styleIcon } from './styles.js';
 import { DIETS, ALLERGENS, DISLIKE_PICKS, PORTIONS, applyDiet, dietLabel } from './diet.js';
 
-export const VERSION = '2.0.0';
+export const VERSION = '2.1.0';
 const { state } = S;
 const app = document.getElementById('app');
 
@@ -85,7 +86,7 @@ route('/week', async () => {
         <span>Geschätzt: <b class="${plan.budget && cost > plan.budget ? 'over' : ''}">${euro(cost)}</b></span>
       </div>
       <div class="field" style="margin-top:12px"><span>🏷️ Angebote diese Woche</span>
-        <div class="chips">${plan.offers.map((o, i) => `<button class="chip toggle on" data-offer="${i}">${esc(o)} ✕</button>`).join('')}<button class="chip" id="add-offer">＋ Angebot</button></div>
+        <div class="chips">${plan.offers.map((o, i) => `<button class="chip toggle on" data-offer="${i}">${esc(o)}${plan.offerStore?.[o.toLowerCase()] ? ` · ${esc(plan.offerStore[o.toLowerCase()])}` : ''} ✕</button>`).join('')}<button class="chip" id="add-offer">＋ Angebot</button></div>
       </div>
       <a class="list-row" href="#/pantry" style="padding:10px 0;margin-bottom:8px"><span class="ic">🧺</span><span class="grow"><b>Was ist noch da?</b><small>${pantrySummary()}</small></span><span class="chev">›</span></a>
       <button class="btn primary big block" id="plan">${planned ? '🎲 Woche neu vorschlagen' : '🎲 Woche planen'}</button>
@@ -101,8 +102,8 @@ route('/week', async () => {
         plan.budget = v ? Math.max(0, parseFloat(v.replace(',', '.')) || 0) : 0;
         await S.savePlan(mon); refresh();
       });
-      $('#add-offer', root).addEventListener('click', () => addWords(plan, 'offers', 'Was ist im Angebot?', OFFER_PICKS, true));
-      $$('[data-offer]', root).forEach((b) => b.addEventListener('click', async () => { plan.offers.splice(+b.dataset.offer, 1); await S.savePlan(mon); refresh(); }));
+      $('#add-offer', root).addEventListener('click', () => addOffers(plan));
+      $$('[data-offer]', root).forEach((b) => b.addEventListener('click', async () => { const [o] = plan.offers.splice(+b.dataset.offer, 1); if (plan.offerStore) delete plan.offerStore[o.toLowerCase()]; await S.savePlan(mon); refresh(); }));
       $('#plan', root).addEventListener('click', async () => {
         await refreshWeather();
         P.suggestWeek(plan, today); await S.savePlan(mon);
@@ -124,7 +125,10 @@ route('/week', async () => {
         }));
         $('[data-lock]', el)?.addEventListener('click', async () => { d.locked = !d.locked; await S.savePlan(mon); go(`/week?w=${mon}&keep=1`, true); });
         $('[data-new]', el)?.addEventListener('click', async () => { await refreshWeather(); P.suggestDay(plan, i); d.locked = false; await S.savePlan(mon); go(`/week?w=${mon}&keep=1`, true); });
+        $('[data-style]', el)?.addEventListener('click', () => pickStyle(plan, i));
+        $('[data-style-x]', el)?.addEventListener('click', async () => { delete d.style; if (!d.locked) P.suggestDay(plan, i); await S.savePlan(mon); go(`/week?w=${mon}&keep=1`, true); });
         $('[data-more]', el)?.addEventListener('click', () => openMenu([
+          { icon: '🧭', label: 'Richtung vorgeben (z. B. Italienisch)', onClick: () => pickStyle(plan, i) },
           { icon: '📋', label: 'Aus Vorschlagsliste wählen', onClick: () => go(`/pick?w=${mon}&d=${i}`) },
           d.skip ? { icon: '🍽️', label: 'Doch kochen', onClick: async () => { d.skip = false; await S.savePlan(mon); refresh(); } }
             : { icon: '🚫', label: `Kein ${meal()} / auswärts`, onClick: async () => { d.skip = true; d.recipeId = null; d.locked = false; await S.savePlan(mon); refresh(); } },
@@ -168,37 +172,93 @@ function dayCard(plan, d, i, today) {
   return `<section class="day ${d.date === today ? 'today' : ''} ${d.date < today ? 'past' : ''}" data-i="${i}">
     <div class="day-head"><b>${S.dayName(d.date)}</b> ${S.fmtDay(d.date)}${S.isWeekend(d.date) ? ' · mehr Zeit' : ''}
       ${wx ? `<span class="wx" title="${attr(wxText(wx.code))}">${wxIcon(wx.code)} ${wx.tmax}° · ${wx.rain}% 💧</span>` : ''}</div>
-    ${d.skip ? '' : `<div class="day-people">${state.persons.map((p) => personChip(p, d.persons.includes(p.id))).join('')}</div>`}
+    ${d.skip ? '' : `<div class="day-people">${state.persons.map((p) => personChip(p, d.persons.includes(p.id))).join('')}${d.style ? `<button class="chip small toggle on" data-style-x title="Vorgabe entfernen">${styleIcon(d.style)} ${esc(styleLabel(d.style, state.settings.customStyles))} ✕</button>` : `<button class="chip small" data-style title="Richtung vorgeben">🧭 Richtung</button>`}</div>`}
     ${mealHtml}
   </section>`;
 }
 
-function addWords(plan, key, title, picks, links) {
-  const have = new Set(plan[key].map((x) => x.toLowerCase()));
+function addOffers(plan) {
+  const have = new Set(plan.offers.map((x) => x.toLowerCase()));
+  const st = state.settings.stores;
   modal({
-    title,
+    title: 'Was ist im Angebot?',
     body: `
-      ${links ? `<p class="hint">Prospekte ansehen: ${stores().map(([n, u]) => `<a href="${u}" target="_blank" rel="noopener">${esc(n)}</a>`).join(' · ')}</p>` : ''}
-      <div class="chips">${picks.filter((p) => !have.has(p.toLowerCase())).map((p) => `<button class="chip toggle" data-w="${attr(p)}">${esc(p)}</button>`).join('')}</div>
-      <label class="field"><span>Oder eintippen (mehrere mit Komma)</span><input class="input" id="aw-in" placeholder="${links ? 'z. B. Lachs, Spargel' : 'z. B. Reis, halbe Zucchini'}"></label>
-      <p class="hint">Rezepte mit diesen Zutaten werden bevorzugt. Danach „Woche neu vorschlagen“ tippen.</p>`,
+      ${st.length ? `<p class="hint">Prospekte ansehen: ${stores().map(([n, u]) => u ? `<a href="${attr(u)}" target="_blank" rel="noopener">${esc(n)}</a>` : esc(n)).join(' · ')}</p>
+      <div class="field"><span>Bei welchem Markt?</span><div class="chips" id="ao-st">${st.map((x, i) => `<button class="chip toggle ${i === 0 ? 'on' : ''}" data-st="${attr(x.name)}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}
+      <div class="chips" id="ao-w">${OFFER_PICKS.filter((p) => !have.has(p.toLowerCase())).map((p) => `<button class="chip toggle" data-w="${attr(p)}">${esc(p)}</button>`).join('')}</div>
+      <label class="field"><span>Oder eintippen (mehrere mit Komma)</span><input class="input" id="aw-in" placeholder="z. B. Lachs, Spargel"></label>
+      <p class="hint">Rezepte mit diesen Zutaten werden bevorzugt, und auf dem Einkaufszettel landen sie bei diesem Markt. Danach „Woche neu vorschlagen“ tippen.</p>`,
     actions: [{ label: 'Abbrechen' }, {
       label: 'Übernehmen', primary: true, onClick: async (w) => {
-        const sel = $$('.chip.on', w).map((b) => b.dataset.w);
+        const store = $('#ao-st .chip.on', w)?.dataset.st || '';
+        const sel = $$('#ao-w .chip.on', w).map((b) => b.dataset.w);
         const typed = $('#aw-in', w).value.split(',').map((x) => x.trim()).filter(Boolean);
-        for (const x of [...sel, ...typed]) if (!have.has(x.toLowerCase())) plan[key].push(x);
+        plan.offerStore = plan.offerStore || {};
+        for (const x of [...sel, ...typed]) {
+          if (!have.has(x.toLowerCase())) plan.offers.push(x);
+          if (store) plan.offerStore[x.toLowerCase()] = store;
+        }
         await S.savePlan(plan.week); refresh();
       },
     }],
-    onMount(w) { $$('[data-w]', w).forEach((b) => b.addEventListener('click', () => b.classList.toggle('on'))); },
+    onMount(w) {
+      $$('[data-w]', w).forEach((b) => b.addEventListener('click', () => b.classList.toggle('on')));
+      $$('#ao-st .chip', w).forEach((b) => b.addEventListener('click', () => $$('#ao-st .chip', w).forEach((x) => x.classList.toggle('on', x === b))));
+    },
   });
+}
+
+/** Richtung für einen Tag dieser Woche vorgeben (wird nicht in die nächste Woche übernommen) */
+function pickStyle(plan, i) {
+  const d = plan.days[i];
+  const custom = state.settings.customStyles || [];
+  const base = P.candidates(plan, i, { ignoreTime: true, noStyle: true });
+  const count = (key) => key === 'reste' ? base.filter((x) => P.pantryHits(x.r).length).length : base.filter((x) => matchStyle(x.r, key, custom)).length;
+  const btn = (key, label, icon) => { const n = count(key); return `<button class="chip ${d.style === key ? 'toggle on' : ''}" data-k="${attr(key)}" ${n ? '' : 'disabled style="opacity:.4"'}>${icon} ${esc(label)} <small>(${n})</small></button>`; };
+  const groups = [['Küche', ['italienisch', 'asiatisch', 'deutsch', 'mexikanisch', 'orientalisch']], ['Art', ['suppe', 'salat', 'auflauf', 'pfanne', 'nudeln', 'kartoffeln', 'reis', 'grill']], ['Sonst', ['veggie', 'fleisch', 'fisch', 'schnell', 'leicht', 'deftig', 'kinder', 'reste']]];
+  modal({
+    title: `Richtung für ${S.dayName(d.date)}`,
+    body: `<p class="hint">Gilt nur für diesen Tag in dieser Woche. In Klammern: so viele Rezepte passen gerade.</p>
+      ${groups.map(([g, keys]) => `<div class="field"><span>${g}</span><div class="chips">${keys.map((k) => btn(k, STYLES[k].label, STYLES[k].icon)).join('')}</div></div>`).join('')}
+      <div class="field"><span>Eigene Richtungen</span><div class="chips">${custom.map((c) => btn('c:' + c.id, c.name, '⭐')).join('')}<button class="chip" id="ps-new">＋ neue Richtung</button></div></div>
+      <label class="field"><span>Oder mit einer bestimmten Zutat</span><div class="row"><input class="input" id="ps-z" placeholder="z. B. Kartoffeln, Lachs"><button class="btn" id="ps-zb">OK</button></div></label>
+      ${d.style ? '<button class="btn block" id="ps-x">Keine Vorgabe</button>' : ''}`,
+    onMount(w, close) {
+      const set = async (key) => {
+        if (key) d.style = key; else delete d.style;
+        d.locked = false; d.skip = false;
+        const c = P.suggestDay(plan, i);
+        await S.savePlan(plan.week); close();
+        toast(key && !c ? 'Dazu passt gerade nichts' : key ? `${styleLabel(key, custom)}: ${state.byId[d.recipeId]?.title || ''}` : 'Vorgabe entfernt');
+        go(`/week?w=${plan.week}&keep=1`, true);
+      };
+      $$('[data-k]', w).forEach((b) => b.addEventListener('click', () => set(b.dataset.k)));
+      $('#ps-x', w)?.addEventListener('click', () => set(null));
+      const z = () => { const v = $('#ps-z', w).value.trim(); if (v) set('z:' + v); };
+      $('#ps-zb', w).addEventListener('click', z);
+      $('#ps-z', w).addEventListener('keydown', (e) => { if (e.key === 'Enter') z(); });
+      $('#ps-new', w).addEventListener('click', async () => {
+        close();
+        const c = await newCustomStyle(); if (c) set('c:' + c.id);
+      });
+    },
+  });
+}
+async function newCustomStyle() {
+  const name = await promptDlg('Name der Richtung', '', 'z. B. Omas Küche, Low Carb, Kartoffeltag'); if (!name) return null;
+  const words = await promptDlg('Woran erkennt man sie? Stichwörter aus Titel oder Zutaten, mit Komma', '', 'z. B. Kartoffel, Knödel, Spätzle');
+  if (!words) return null;
+  const c = { id: uid().slice(-6), name, words: words.split(',').map((x) => x.trim()).filter(Boolean) };
+  state.settings.customStyles = [...(state.settings.customStyles || []), c];
+  await S.saveSettings();
+  return c;
 }
 
 // ---------- Auswahl für einen Tag ----------
 route('/pick', () => {
   const mon = curWeek(), i = +query().d || 0;
   const plan = S.getPlan(mon), d = plan.days[i];
-  const list = P.candidates(plan, i, { ignoreTime: true });
+  const list = P.candidates(plan, i, { ignoreTime: true, noStyle: true });
   const maxT = S.isWeekend(d.date) ? state.settings.maxWeekend : state.settings.maxWeekday;
   return {
     title: `${S.dayName(d.date)} ${S.fmtDay(d.date)}`, sub: `${list.length} passende Rezepte für ${P.personsOf(d.persons).map((p) => p.name).join(', ')}`, back: `/week?w=${mon}`,
@@ -350,17 +410,48 @@ route('/recipes', () => {
 });
 
 // ---------- Einkaufsliste ----------
+// Einkaufszettel nach Markt: Woche-Zuordnung > Angebot > gemerkte Zuordnung > Standardmarkt
+function storeOf(it, plan) {
+  const st = state.settings.stores.map((x) => x.name);
+  if (!st.length) return '';
+  const n = it.name.toLowerCase();
+  const ok = (x) => (x && st.includes(x) ? x : null);
+  const offer = Object.entries(plan.offerStore || {}).find(([o]) => n.includes(o));
+  return ok(plan.itemStore?.[n]) || ok(offer?.[1]) || ok(state.settings.itemStore?.[n]) || ok(state.settings.defaultStore) || st[0];
+}
+const isOffer = (it, plan) => (plan.offers || []).some((o) => it.name.toLowerCase().includes(o.toLowerCase()));
+
 route('/shop', () => {
   const mon = curWeek();
   const plan = S.getPlan(mon);
   const onlyRest = query().rest !== '0';
   const from = onlyRest && mon === S.mondayOf() ? todayKey() : null;
   const items = P.shoppingList(plan, from);
-  const byCat = {};
+  const stNames = state.settings.stores.map((x) => x.name);
+  const byStore = stNames.length > 0 && state.settings.shopBy !== 'cat';
   const covered = items.filter((it) => it.covered && !plan.have?.[it.key]);
-  for (const it of items) if (!covered.includes(it)) (byCat[it.pantry ? 'gewuerz' : it.cat] ||= []).push(it);
-  const open = items.filter((i) => !i.pantry && !covered.includes(i) && !plan.checked[i.key]).length;
-  const row = (it) => { const q = it.need ?? it.qty; return `<div class="shop-item ${plan.checked[it.key] ? 'done' : ''}" data-k="${attr(it.key)}"><span class="box">✓</span><span class="txt">${q ? `<b>${esc(fmtQty(q, it.unit, true))}</b> ` : ''}${esc(it.name)}<small>${esc(it.uses.join(', '))}${it.need ? ` · ${esc(fmtQty(it.have.qty, it.have.unit))} im Vorrat` : ''}</small></span></div>`; };
+  const buy = items.filter((it) => !covered.includes(it));
+  const open = buy.filter((i) => !i.pantry && !plan.checked[i.key]).length;
+  const row = (it) => {
+    const q = it.need ?? it.qty;
+    const st = stNames.length && !it.pantry ? storeOf(it, plan) : '';
+    return `<div class="shop-item ${plan.checked[it.key] ? 'done' : ''}" data-k="${attr(it.key)}"><span class="box">✓</span><span class="txt">${q ? `<b>${esc(fmtQty(q, it.unit, true))}</b> ` : ''}${esc(it.name)}${isOffer(it, plan) ? ' <span class="tag g">Angebot</span>' : ''}<small>${esc(it.uses.join(', '))}${it.need ? ` · ${esc(fmtQty(it.have.qty, it.have.unit))} im Vorrat` : ''}</small></span>${st ? `<button class="st-btn" data-mv="${attr(it.key)}" aria-label="Markt ändern">${byStore ? '⇄' : esc(st) + ' ▾'}</button>` : ''}</div>`;
+  };
+  const catBlocks = (list, sub) => CAT_ORDER.filter((c) => list.some((it) => it.cat === c)).map((c) => {
+    const g = list.filter((it) => it.cat === c).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    return sub ? `<div class="shop-sub">${esc(CAT_NAMES[c])}</div>${g.map(row).join('')}` : `<div class="shop-cat">${esc(CAT_NAMES[c])}</div><div class="card" style="padding:0">${g.map(row).join('')}</div>`;
+  }).join('');
+  const normal = buy.filter((it) => !it.pantry), spices = buy.filter((it) => it.pantry);
+  let main = '';
+  if (byStore) {
+    main = stNames.map((n) => {
+      const g = normal.filter((it) => storeOf(it, plan) === n);
+      if (!g.length) return '';
+      const url = state.settings.stores.find((x) => x.name === n)?.url;
+      const left = g.filter((it) => !plan.checked[it.key]).length;
+      return `<div class="shop-cat store">🏪 ${esc(n)} <small>· ${left} offen</small>${url ? ` <a href="${attr(url)}" target="_blank" rel="noopener">Prospekt ↗</a>` : ''}</div><div class="card" style="padding:0">${catBlocks(g, true)}</div>`;
+    }).join('');
+  } else main = catBlocks(normal, false);
   return {
     title: 'Einkaufsliste', sub: `${weekLabel(mon)} · ${open} offen`,
     actions: [
@@ -368,26 +459,40 @@ route('/shop', () => {
       { icon: '›', label: 'Nächste Woche', onClick: () => go(`/shop?w=${addDays(mon, 7)}`) },
     ],
     menu: [
-      { icon: '📤', label: 'Liste teilen (WhatsApp, Nachricht …)', onClick: () => shareList(items, plan) },
+      { icon: '📤', label: 'Liste teilen (WhatsApp, Nachricht …)', onClick: () => shareList(items, plan, byStore) },
       { icon: '↩️', label: 'Alle Haken entfernen', onClick: async () => { plan.checked = {}; await S.savePlan(mon); refresh(); } },
       ...(plan.extra.length ? [{ icon: '🗑️', label: 'Eigene Einträge löschen', onClick: async () => { plan.extra = []; await S.savePlan(mon); refresh(); } }] : []),
+      ...(Object.keys(state.settings.itemStore || {}).length ? [{ icon: '🧹', label: 'Gemerkte Markt-Zuordnungen vergessen', onClick: async () => { state.settings.itemStore = {}; plan.itemStore = {}; await S.saveSettings(); await S.savePlan(mon); refresh(); } }] : []),
     ],
     html: `
-    ${mon === S.mondayOf() ? `<div class="seg"><button data-r="1" class="${onlyRest ? 'on' : ''}">Ab heute</button><button data-r="0" class="${!onlyRest ? 'on' : ''}">Ganze Woche</button></div>` : ''}
+    ${mon === S.mondayOf() ? `<div class="seg" id="rest"><button data-r="1" class="${onlyRest ? 'on' : ''}">Ab heute</button><button data-r="0" class="${!onlyRest ? 'on' : ''}">Ganze Woche</button></div>` : ''}
+    ${stNames.length ? `<div class="seg" id="by"><button data-b="store" class="${byStore ? 'on' : ''}">🏪 Nach Markt</button><button data-b="cat" class="${!byStore ? 'on' : ''}">🗂️ Nach Abteilung</button></div>` : ''}
     <div class="row"><input class="input" id="extra" placeholder="＋ Eigener Eintrag (z. B. Kaffee)"><button class="btn primary" id="add">＋</button></div>
     ${!items.length ? `<p class="empty">Noch nichts geplant. <a href="#/week?w=${mon}">Zum Wochenplan</a></p>` : ''}
-    ${CAT_ORDER.filter((c) => byCat[c]).map((c) => `<div class="shop-cat">${c === 'gewuerz' ? '🧂 Vorrat prüfen (Gewürze, Öl …)' : esc(CAT_NAMES[c])}</div>
-      <div class="card" style="padding:0">${byCat[c].sort((a, b) => a.name.localeCompare(b.name, 'de')).map(row).join('')}</div>`).join('')}
+    ${main}
+    ${spices.length ? `<div class="shop-cat">🧂 Vorrat prüfen (Gewürze, Öl …)</div><div class="card" style="padding:0">${spices.sort((a, b) => a.name.localeCompare(b.name, 'de')).map(row).join('')}</div>` : ''}
     ${covered.length ? `<div class="shop-cat">🧺 Schon im Vorrat</div><div class="card" style="padding:0">${covered.map((it) => `<div class="shop-item done" data-buy="${attr(it.key)}"><span class="box">✓</span><span class="txt">${it.qty ? `<b>${esc(fmtQty(it.qty, it.unit, true))}</b> ` : ''}${esc(it.name)}<small>Vorrat: ${esc(it.have.name)}${it.have.qty != null ? ' ' + esc(fmtQty(it.have.qty, it.have.unit)) : ''} · antippen, um doch zu kaufen</small></span></div>`).join('')}</div>` : ''}
-    <p class="hint center">Mengen sind für die eingetragenen Personen berechnet. Was im <a href="#/pantry">Vorrat</a> steht, wird abgezogen.</p>`,
+    <p class="hint center">${stNames.length ? 'Mit ⇄ bzw. ▾ eine Zutat einem anderen Markt zuordnen – die App merkt sich das. Angebote landen automatisch beim richtigen Markt. ' : 'Unter Mehr → Märkte eure Läden wählen, dann wird die Liste nach Markt sortiert. '}Was im <a href="#/pantry">Vorrat</a> steht, wird abgezogen.</p>`,
     keepScroll: true,
     mount(root) {
-      $$('.seg button', root).forEach((b) => b.addEventListener('click', () => go(`/shop?w=${mon}&rest=${b.dataset.r}`, true)));
-      $$('.shop-item', root).forEach((el) => el.addEventListener('click', async () => {
+      $$('#rest button', root).forEach((b) => b.addEventListener('click', () => go(`/shop?w=${mon}&rest=${b.dataset.r}`, true)));
+      $$('#by button', root).forEach((b) => b.addEventListener('click', async () => { state.settings.shopBy = b.dataset.b; await S.saveSettings(); refresh(); }));
+      $$('.shop-item[data-k]', root).forEach((el) => el.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-mv]')) return;
         const k = el.dataset.k;
         if (plan.checked[k]) delete plan.checked[k]; else plan.checked[k] = true;
         el.classList.toggle('done', !!plan.checked[k]);
         await S.savePlan(mon);
+      }));
+      $$('[data-mv]', root).forEach((b) => b.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const it = items.find((x) => x.key === b.dataset.mv); if (!it) return;
+        const cur = storeOf(it, plan), n = it.name.toLowerCase();
+        openMenu(stNames.map((name) => ({ icon: name === cur ? '✅' : '🏪', label: `${name}${name === cur ? ' (jetzt)' : ''}`, onClick: async () => {
+          plan.itemStore = { ...(plan.itemStore || {}), [n]: name };
+          state.settings.itemStore = { ...(state.settings.itemStore || {}), [n]: name };
+          await S.savePlan(mon); await S.saveSettings(); toast(`${it.name} → ${name} (gemerkt)`); refresh();
+        } })));
       }));
       $$('[data-buy]', root).forEach((el) => el.addEventListener('click', async () => { plan.have = plan.have || {}; plan.have[el.dataset.buy] = true; await S.savePlan(mon); refresh(); }));
       const add = async () => { const v = $('#extra', root).value.trim(); if (!v) return; plan.extra.push(v); await S.savePlan(mon); refresh(); };
@@ -397,15 +502,20 @@ route('/shop', () => {
   };
 });
 
-async function shareList(items, plan) {
+async function shareList(items, plan, byStore) {
   const open = items.filter((i) => !plan.checked[i.key] && !(i.covered && !plan.have?.[i.key]));
+  const line = (i) => { const q = i.need ?? i.qty; return `☐ ${q ? fmtQty(q, i.unit, true) + ' ' : ''}${i.name}`; };
   const lines = [];
-  for (const c of CAT_ORDER) {
-    const g = open.filter((i) => (i.pantry ? 'gewuerz' : i.cat) === c);
-    if (!g.length) continue;
-    lines.push(`\n${c === 'gewuerz' ? 'Vorrat prüfen' : CAT_NAMES[c]}:`);
-    g.forEach((i) => { const q = i.need ?? i.qty; lines.push(`☐ ${q ? fmtQty(q, i.unit, true) + ' ' : ''}${i.name}`); });
-  }
+  const byCat = (list) => { for (const c of CAT_ORDER) { const g = list.filter((i) => i.cat === c); if (g.length) { lines.push(`${CAT_NAMES[c]}:`); g.forEach((i) => lines.push(line(i))); } } };
+  const normal = open.filter((i) => !i.pantry), spices = open.filter((i) => i.pantry);
+  if (byStore) {
+    for (const s of state.settings.stores) {
+      const g = normal.filter((i) => storeOf(i, plan) === s.name);
+      if (!g.length) continue;
+      lines.push(`\n🏪 ${s.name.toUpperCase()}`); byCat(g);
+    }
+  } else { lines.push(''); byCat(normal); }
+  if (spices.length) { lines.push('\nVorrat prüfen:'); spices.forEach((i) => lines.push(line(i))); }
   const text = `Einkaufsliste ${weekLabel(plan.week)}\n${lines.join('\n')}`;
   if (navigator.share) { try { await navigator.share({ title: 'Einkaufsliste', text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   await navigator.clipboard?.writeText(text); toast('Liste kopiert');
@@ -617,6 +727,11 @@ route('/settings', () => {
     <h2 class="sec">🏷️ Märkte & Prospekte</h2>
     <div class="card" id="stores">${storesHtml(s)}</div>
     ${s.stores.length ? `<div class="card" style="padding:0">${s.stores.map((x, i) => `<div class="list-row"><span class="grow"><b>${esc(x.name)}</b><small>${esc(x.url || 'kein Link')}</small></span>${x.url ? `<a class="icon-btn" href="${attr(x.url)}" target="_blank" rel="noopener" aria-label="Öffnen">↗</a>` : ''}<button class="icon-btn" data-edit-st="${i}" aria-label="Link ändern">✏️</button></div>`).join('')}</div>` : ''}
+    ${s.stores.length > 1 ? `<div class="card form"><label class="field"><span>Standardmarkt für den Einkaufszettel</span><select class="input" id="defst">${s.stores.map((x) => `<option ${x.name === (s.defaultStore || s.stores[0].name) ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
+      <p class="hint">Zutaten landen hier, außer sie sind bei einem anderen Markt im Angebot oder du hast sie umsortiert (${Object.keys(s.itemStore || {}).length} gemerkt).</p></div>` : ''}
+    <h2 class="sec">🧭 Eigene Richtungen</h2>
+    <div class="card" style="padding:0">${(s.customStyles || []).map((c) => `<div class="list-row"><span class="ic">⭐</span><span class="grow"><b>${esc(c.name)}</b><small>${esc(c.words.join(', '))}</small></span><button class="icon-btn" data-del-style="${c.id}" aria-label="Löschen">✕</button></div>`).join('')}
+      <button class="list-row" id="addstyle"><span class="ic">＋</span><span class="grow"><b>Neue Richtung</b><small>z. B. „Kartoffeltag“ mit Kartoffel, Knödel. Im Wochenplan pro Tag wählbar.</small></span></button></div>
     <h2 class="sec">🌤️ Ort & Wetter</h2>
     <div class="card form">${placeHtml(s)}
       <div class="grid2" style="margin-top:10px">
@@ -649,6 +764,9 @@ route('/settings', () => {
         if (url === null) return; x.url = url === 'https://' ? '' : url; await S.saveSettings(); refresh();
       }));
       $('#addp', root).addEventListener('click', () => addPerson(false));
+      $('#defst', root)?.addEventListener('change', async (e) => { s.defaultStore = e.target.value; await S.saveSettings(); toast('Gespeichert'); });
+      $('#addstyle', root).addEventListener('click', async () => { if (await newCustomStyle()) refresh(); });
+      $$('[data-del-style]', root).forEach((b) => b.addEventListener('click', async () => { s.customStyles = s.customStyles.filter((c) => c.id !== b.dataset.delStyle); await S.saveSettings(); refresh(); }));
       $('#exp', root).addEventListener('click', exportBackup);
       $('#imp', root).addEventListener('click', importBackup);
       $('#reset', root).addEventListener('click', async () => {

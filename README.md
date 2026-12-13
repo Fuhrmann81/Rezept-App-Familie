@@ -23,7 +23,8 @@ Wer schon Daten hat (z. B. Backup der ersten Rezept-App oder von einem anderen G
 
 | Bereich | Was drin ist |
 |---|---|
-| **Wochenplan** | Pro Tag antippen, wer mitisst. Unter der Woche schnell, am Wochenende mehr Zeit. Tage festhalten 🔒, einzelne Tage neu würfeln |
+| **Wochenplan** | Pro Tag antippen, wer mitisst. Unter der Woche schnell, am Wochenende mehr Zeit. Tage festhalten 🔒, einzelne Tage neu würfeln. Die gleiche Gemüse-Hauptzutat (z. B. Brokkoli) kommt möglichst nicht mehrmals pro Woche |
+| **Richtung pro Tag** | 🧭 Für einen Tag eine Richtung vorgeben: Italienisch, Asiatisch, Hausmannskost, Mexikanisch, Orientalisch, Suppe, Salat, Auflauf, Pfanne, Nudeln, Kartoffeln, Reis, Grillen, Vegetarisch, Fisch, schnell, Resteessen … oder „mit Zutat X“ und eigene Richtungen. Gilt nur für diese Woche |
 | **Allergien & Ernährung** | Unpassende Rezepte fallen raus. Bei Gluten/Laktose kommen glutenfreie bzw. laktosefreie Produkte auf die Liste, bei vegan/Milcheiweiß pflanzliche Alternativen (Haferdrink, Hafer-Cuisine, Sojajoghurt …) |
 | **Ersatz-Portion** | Wer das Fleisch nicht isst, bekommt automatisch eine vegetarische Ersatz-Portion – kein zweites Gericht nötig |
 | **Portionen** | Mengen nach Portionsgröße: ein Kleinkind zählt halb, großer Hunger anderthalb |
@@ -31,7 +32,7 @@ Wer schon Daten hat (z. B. Backup der ersten Rezept-App oder von einem anderen G
 | **Wetter & Saison** | 16-Tage-Vorhersage (Open-Meteo): Grillen bei Grillwetter, Leichtes bei Hitze, Deftiges bei Kälte. Spargel im Frühling, Kürbis im Herbst … |
 | **Budget & Angebote** | Budget pro Woche, Prospekt-Links der eigenen Märkte, Angebote antippen → passende Rezepte werden bevorzugt |
 | **Rezept** | Zutaten für die Runde, Schritt-für-Schritt, Kochmodus (Bildschirm bleibt an), teilen |
-| **Einkaufsliste** | Nach Abteilung sortiert, abhaken, eigene Einträge, per WhatsApp/Nachricht teilen |
+| **Einkaufsliste** | Nach Markt und darin nach Abteilung sortiert (oder nur nach Abteilung). Angebote landen beim Markt, bei dem sie eingetragen wurden, der Rest beim Standardmarkt. Mit ⇄ umsortieren, die App merkt sich das (z. B. „Hackfleisch immer Lidl“). Abhaken, eigene Einträge, teilen |
 | **Favoriten** | ❤️ Favoriten, ⭐ Bewertung pro Person, 👎 „nicht so gut geschmeckt“ (wird nicht mehr vorgeschlagen), zuletzt gekocht |
 | **Eigene Rezepte** | Per Formular anlegen (Rezept für beliebig viele Personen, wird umgerechnet) oder als Text einfügen – auch mehrere auf einmal |
 | **Daten** | Backup exportieren/laden, z. B. für ein zweites Gerät |

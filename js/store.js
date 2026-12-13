@@ -44,6 +44,10 @@ export const DEFAULT_SETTINGS = {
   maxWeekday: 30, maxWeekend: 90,
   place: null, // {name, lat, lon}
   stores: [], // [{name, url}]
+  defaultStore: '', // leer = erster Markt der Liste
+  itemStore: {}, // gemerkte Zuordnung Zutat -> Markt
+  shopBy: 'store', // Einkaufszettel nach Markt oder Abteilung
+  customStyles: [], // eigene Richtungen [{id, name, words}]
   devices: { herd: true, ofen: true, mikro: true },
   grillFrom: 17, hotFrom: 26, coldBelow: 8,
 };
