@@ -208,3 +208,12 @@ a.chip { color: var(--accent); }
 .icon-btn.dim { filter: grayscale(1); opacity: .35; }
 details summary { cursor: pointer; }
 .seg button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Richtung pro Tag & Einkauf nach Markt */
+.chip.small { padding: 4px 10px; font-size: 13px; }
+.chip:disabled { cursor: default; }
+.st-btn { margin-left: auto; flex-shrink: 0; border: 1px solid var(--line); background: var(--soft); color: var(--muted); border-radius: 14px; padding: 4px 9px; font: inherit; font-size: 12px; cursor: pointer; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shop-sub { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 10px 16px 2px; }
+.shop-cat.store { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--text); }
+.shop-cat.store small { color: var(--muted); font-weight: 400; }
+.shop-cat.store a { font-size: 13px; font-weight: 400; margin-left: 6px; }
