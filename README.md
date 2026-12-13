@@ -1,0 +1,88 @@
+# Rezept-App Familie
+
+Jede Woche passende Rezepte – für **jeden Haushalt** einstellbar. Wochenplan mit über 300 Rezepten, Einkaufsliste, Kochanleitung und Vorrat („Was ist noch da?“).
+Läuft im Browser und lässt sich auf iPhone, iPad und Android wie eine App installieren.
+**Kein Konto, keine Anmeldung: Alle Daten bleiben auf dem jeweiligen Gerät.**
+
+## Einrichtung beim ersten Start
+
+Ein Assistent fragt Schritt für Schritt ab (alles später unter ⚙️ **Mehr** änderbar):
+
+1. **Wer isst mit?** Beliebig viele Personen, je mit
+   - Ernährungsform: isst alles, nur mageres Fleisch, kein Schweinefleisch, nur Geflügel & Fisch, pescetarisch, vegetarisch, vegan oder individuell
+   - Allergien/Unverträglichkeiten: Gluten, Laktose, Milcheiweiß, Ei, Erdnüsse, Nüsse, Fisch, Krebstiere, Weichtiere, Soja, Sellerie, Senf, Sesam
+   - Was sie nicht mag (Auswahl + freie Eingabe), Milch-Ersatz
+   - Portionsgröße (kleines Kind, Kind, erwachsen, großer Hunger) und ob sie normalerweise mitisst
+2. **Essen & Zeit:** Mittag- oder Abendessen, Kochtage, maximale Kochzeit unter der Woche und am Wochenende, Budget
+3. **Küche:** welche Geräte vorhanden sind (Herd, Ofen, Airfryer, Thermomix & Co., Grill, Plancha, Pizzastein, Dutch Oven …)
+4. **Einkauf & Wetter:** Märkte frei wählbar (Aldi Süd/Nord, Lidl, Penny, Netto, Norma, Rewe, Edeka, Kaufland, Globus, Marktkauf, tegut oder eigener Markt) und Postleitzahl/Ort fürs Wetter
+
+Wer schon Daten hat (z. B. Backup der ersten Rezept-App oder von einem anderen Gerät), kann sie gleich auf der Startseite laden.
+
+## Funktionen
+
+| Bereich | Was drin ist |
+|---|---|
+| **Wochenplan** | Pro Tag antippen, wer mitisst. Unter der Woche schnell, am Wochenende mehr Zeit. Tage festhalten 🔒, einzelne Tage neu würfeln |
+| **Allergien & Ernährung** | Unpassende Rezepte fallen raus. Bei Gluten/Laktose kommen glutenfreie bzw. laktosefreie Produkte auf die Liste, bei vegan/Milcheiweiß pflanzliche Alternativen (Haferdrink, Hafer-Cuisine, Sojajoghurt …) |
+| **Ersatz-Portion** | Wer das Fleisch nicht isst, bekommt automatisch eine vegetarische Ersatz-Portion – kein zweites Gericht nötig |
+| **Portionen** | Mengen nach Portionsgröße: ein Kleinkind zählt halb, großer Hunger anderthalb |
+| **Was ist noch da?** | Vorrat eintragen (mit Menge), „⏰ muss bald weg“ markieren. Vorschläge nutzen bevorzugt diese Zutaten, „Daraus kochen“ zeigt passende Rezepte, die Einkaufsliste zieht Vorhandenes ab. Nach dem Kochen fragt die App, was verbraucht ist |
+| **Wetter & Saison** | 16-Tage-Vorhersage (Open-Meteo): Grillen bei Grillwetter, Leichtes bei Hitze, Deftiges bei Kälte. Spargel im Frühling, Kürbis im Herbst … |
+| **Budget & Angebote** | Budget pro Woche, Prospekt-Links der eigenen Märkte, Angebote antippen → passende Rezepte werden bevorzugt |
+| **Rezept** | Zutaten für die Runde, Schritt-für-Schritt, Kochmodus (Bildschirm bleibt an), teilen |
+| **Einkaufsliste** | Nach Abteilung sortiert, abhaken, eigene Einträge, per WhatsApp/Nachricht teilen |
+| **Favoriten** | ❤️ Favoriten, ⭐ Bewertung pro Person, 👎 „nicht so gut geschmeckt“ (wird nicht mehr vorgeschlagen), zuletzt gekocht |
+| **Eigene Rezepte** | Per Formular anlegen (Rezept für beliebig viele Personen, wird umgerechnet) oder als Text einfügen – auch mehrere auf einmal |
+| **Daten** | Backup exportieren/laden, z. B. für ein zweites Gerät |
+
+## Einrichtung auf GitHub (einmalig)
+
+GitHub Pages geht bei kostenlosen Konten nur mit **öffentlichen** Repositories:
+
+1. **Settings → Pages**: *Source = Deploy from a branch*, *Branch = `main`*, Ordner **`/ (root)`** → *Save*.
+2. Nach 1–2 Minuten erscheint der Link: `https://fuhrmann81.github.io/Rezept-App-Familie/`.
+
+Diesen Link kann man an andere Familien weitergeben – jeder richtet die App für sich selbst ein. Suchmaschinen sind ausgeschlossen (`robots.txt`, `noindex`), und es liegen keine privaten Daten im Repository.
+
+Die App nutzt eine eigene Datenbank und eigene Offline-Dateien, sie kommt der ersten Rezept-App (gleiche Domain) also nicht in die Quere.
+
+## Auf dem Handy installieren
+
+- **iPhone/iPad:** Link in Safari öffnen → Teilen-Symbol → **„Zum Home-Bildschirm“**.
+- **Android:** Link in Chrome öffnen → Menü ⋮ → **„App installieren“**.
+
+## Grenzen (ehrlich)
+
+- **Allergien** werden über Zutatennamen erkannt. Das ersetzt nicht den Blick auf die Packung (versteckte Zutaten, Spuren).
+- **Angebote** werden nicht automatisch geladen: Die Märkte bieten keine offizielle Schnittstelle. Die App verlinkt die Prospekte, die Angebote tippt man in Sekunden an. Falls ein Prospekt-Link nicht mehr stimmt: unter Mehr → Märkte mit ✏️ ändern.
+- **Kosten** sind grobe Schätzungen pro Portion (günstig ≈ 1,80 €, mittel ≈ 3 €, teurer ≈ 4,50 €).
+- **Wetter** braucht Internet. Ohne Ort oder Internet plant die App nach Jahreszeit.
+
+## Updates
+
+Neue Versionen ins Repository pushen. Beim nächsten Öffnen erscheint „Neue Version verfügbar → Aktualisieren“. Bei jeder Änderung `VERSION` in `sw.js` erhöhen.
+
+## Rezeptformat (für eigene Rezepte und `js/data/*.js`)
+
+```
+# Titel
+@ Minuten | Kosten g/m/t | Protein | Geräte | Saison (fr,so,he,wi oder ganz) | Tags
++ 300 g Reis                 Zutat für 4 Personen
++ *500 g Hähnchenbrust       * = Hauptprotein (wird bei Ersatz-Portionen weniger)
+- Schritt
+v 100 g Halloumi | Hinweis   vegetarische Ersatz-Portion für 1 Person
+! Tipp
+```
+
+Protein: `veg, huhn, pute, rind, schwein, hack, wurst, fisch, lamm` · Geräte: `herd, ofen, mikro, grill, plancha, wok, pizza, dreh, waffel, dutch, optigrill, airfryer, brot, tm` (`-` = keins)
+
+## Ideen für später
+
+- KI-Rezepte: jede Woche ganz neue Rezepte passend zu Angeboten und Vorlieben
+- Abgleich zwischen Geräten einer Familie
+- Frühstück/Abendessen zusätzlich planen
+
+## Technik
+
+Reines HTML/CSS/JavaScript ohne Build-Schritt. Daten in IndexedDB, offline per Service Worker, Wetter und Ortssuche von [Open-Meteo](https://open-meteo.com/). Allergien, Ernährungsformen und Ersatzprodukte stehen in `js/diet.js`.
