@@ -1,5 +1,5 @@
 // Wochenplan: Wer darf was essen, Bewertung der Rezepte, Vorschläge, Einkaufsliste
-import { state, isWeekend, getPlan, weekDays } from './store.js';
+import { state, isWeekend, getPlan, weekDays, activeOffers } from './store.js';
 import { COST, SPECIAL, category, isPantry, PROTEINS } from './recipes.js';
 import { ALLERGENS, blockReason, swapsFor, swapName, anySwap } from './diet.js';
 import { matchStyle, STYLES } from './styles.js';
@@ -259,7 +259,7 @@ function contextFor(plan, idx) {
     else open++;
   });
   const perMeal = plan.budget ? Math.max(0, (plan.budget - fixedCost) / Math.max(1, open)) : null;
-  return { date: plan.days[idx].date, persons: plan.days[idx].persons, used, prevProtein: prev?.protein, proteinCount, tagCount, specialUsed, perMeal, offers: (plan.offers || []), ingCount, style: plan.days[idx].style || null };
+  return { date: plan.days[idx].date, persons: plan.days[idx].persons, used, prevProtein: prev?.protein, proteinCount, tagCount, specialUsed, perMeal, offers: activeOffers(plan), ingCount, style: plan.days[idx].style || null };
 }
 
 /** Wählt aus den besten Kandidaten zufällig gewichtet (damit jede Woche anders) */

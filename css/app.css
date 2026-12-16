@@ -217,3 +217,13 @@ details summary { cursor: pointer; }
 .shop-cat.store { font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--text); }
 .shop-cat.store small { color: var(--muted); font-weight: 400; }
 .shop-cat.store a { font-size: 13px; font-weight: 400; margin-left: 6px; }
+
+/* Tage tauschen */
+.day-head .swap-btn { margin-left: auto; }
+.day-head .wx + .swap-btn { margin-left: 0; }
+.day.swap-target { outline: 2px dashed var(--accent); cursor: pointer; }
+.day.swap-src { outline: 2px solid var(--accent); opacity: .7; }
+.day.drop { outline: 2px dashed var(--accent); }
+.day.dragging { opacity: .4; }
+.day[draggable="true"] .day-head { cursor: grab; }
+.swap-banner { position: sticky; top: calc(env(safe-area-inset-top) + 56px); z-index: 5; }
