@@ -4,6 +4,15 @@ Jede Woche passende Rezepte – für **jeden Haushalt** einstellbar. Wochenplan 
 Läuft im Browser und lässt sich auf iPhone, iPad und Android wie eine App installieren.
 **Kein Konto, keine Anmeldung: Alle Daten bleiben auf dem jeweiligen Gerät.**
 
+## Neu in Version 2.2
+
+- **Mehrere Märkte pro Woche:** Im Wochenplan unter „🏪 Einkaufen bei“ die Märkte dieser Woche antippen (z. B. Aldi Süd + Hit). Nur deren Angebote fließen in die Vorschläge ein, der Einkaufszettel wird nach diesen Märkten sortiert. Die Auswahl wird für die nächste Woche übernommen.
+- **Alle Märkte:** Aldi Süd, Aldi Nord, Lidl, Penny, Netto, Norma, Rewe, Edeka, Kaufland, **Hit**, Globus, Marktkauf, tegut, Famila, Wasgau oder ein eigener Markt.
+- **Tage tauschen:** Bei einem Tag auf **⇅** tippen und dann den Tag antippen, mit dem getauscht werden soll (z. B. Di ⇄ Do). Am Computer geht es auch per Ziehen. Wer mitisst, bleibt beim Tag; die App warnt, wenn das Rezept danach nicht mehr passt.
+- **Low Carb:** Neue Richtung 🥑 „Low Carb“ und Filter in den Rezepten, dazu **52 neue Low-Carb-Rezepte** (ohne Nudeln, Reis, Kartoffeln und Brot, meist mit vegetarischer Ersatz-Portion).
+- **Gemeinsame Codebasis:** „Rezept-App“ und „Rezept-App Familie“ sind jetzt funktional identisch. Unterschiedlich ist nur `js/config.js` (Name, Speicher, Voreinstellung). Mit `tools/sync.sh ../anderes-repo` wird der gemeinsame Code übertragen.
+- In der Einrichtung ist jetzt auch **Hit** wählbar.
+
 ## Einrichtung beim ersten Start
 
 Ein Assistent fragt Schritt für Schritt ab (alles später unter ⚙️ **Mehr** änderbar):
@@ -15,7 +24,7 @@ Ein Assistent fragt Schritt für Schritt ab (alles später unter ⚙️ **Mehr**
    - Portionsgröße (kleines Kind, Kind, erwachsen, großer Hunger) und ob sie normalerweise mitisst
 2. **Essen & Zeit:** Mittag- oder Abendessen, Kochtage, maximale Kochzeit unter der Woche und am Wochenende, Budget
 3. **Küche:** welche Geräte vorhanden sind (Herd, Ofen, Airfryer, Thermomix & Co., Grill, Plancha, Pizzastein, Dutch Oven …)
-4. **Einkauf & Wetter:** Märkte frei wählbar (Aldi Süd/Nord, Lidl, Penny, Netto, Norma, Rewe, Edeka, Kaufland, Globus, Marktkauf, tegut oder eigener Markt) und Postleitzahl/Ort fürs Wetter
+4. **Einkauf & Wetter:** Märkte frei wählbar (Aldi Süd/Nord, Lidl, Penny, Netto, Norma, Rewe, Edeka, Kaufland, Hit, Globus, Marktkauf, tegut, Famila, Wasgau oder eigener Markt) und Postleitzahl/Ort fürs Wetter
 
 Wer schon Daten hat (z. B. Backup der ersten Rezept-App oder von einem anderen Gerät), kann sie gleich auf der Startseite laden.
 

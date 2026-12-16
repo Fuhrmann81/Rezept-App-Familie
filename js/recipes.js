@@ -5,6 +5,7 @@ import R3 from './data/r3.js';
 import R4 from './data/r4.js';
 import R5 from './data/r5.js';
 import R6 from './data/r6.js';
+import R7 from './data/r7.js';
 
 /*
  Format je Rezept:
@@ -47,7 +48,7 @@ export const COST_LABEL = { g: 'günstig', m: 'mittel', t: 'etwas teurer' };
 export const TAGS = {
   schnell: 'schnell', leicht: 'leicht', deftig: 'deftig', grill: 'Grill', suppe: 'Suppe/Eintopf',
   kinder: 'beliebt bei allen', fett: 'eher fett', wochenende: 'Wochenend-Projekt', salat: 'Salat',
-  nudeln: 'Nudeln', ofen: 'Ofengericht', resteessen: 'gut für Reste', meal: 'doppelt kochen lohnt',
+  nudeln: 'Nudeln', ofen: 'Ofengericht', resteessen: 'gut für Reste', meal: 'doppelt kochen lohnt', lowcarb: 'Low Carb',
 };
 
 const UNITS = ['g', 'kg', 'ml', 'l', 'EL', 'TL', 'Prise', 'Prisen', 'Bund', 'Dose', 'Dosen', 'Pck.', 'Zehe', 'Zehen', 'Scheibe', 'Scheiben',
@@ -117,7 +118,7 @@ export function parseText(text, source = 'app') {
 let builtIn = null;
 export function builtInRecipes() {
   if (builtIn) return builtIn;
-  builtIn = [R1, R2, R3, R4, R5, R6].flatMap((t) => parseText(t, 'app'));
+  builtIn = [R1, R2, R3, R4, R5, R6, R7].flatMap((t) => parseText(t, 'app'));
   const seen = new Set();
   for (const r of builtIn) {
     let id = slug(r.title), n = 2;

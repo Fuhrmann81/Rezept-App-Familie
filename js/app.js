@@ -7,8 +7,9 @@ import { PROTEINS, DEVICES, DEVICE_GROUPS, SEASONS, COST_LABEL, TAGS, CAT_NAMES,
 import { refreshWeather, wxIcon, wxText, geocode } from './weather.js';
 import { STYLES, matchStyle, styleLabel, styleIcon } from './styles.js';
 import { DIETS, ALLERGENS, DISLIKE_PICKS, PORTIONS, applyDiet, dietLabel } from './diet.js';
+import { CONFIG } from './config.js';
 
-export const VERSION = '2.1.1';
+export const VERSION = '2.2.0';
 const { state } = S;
 const app = document.getElementById('app');
 
@@ -62,7 +63,8 @@ const curWeek = () => { const w = query().w; return w && /^\d{4}-\d\d-\d\d$/.tes
 
 // ---------- Wochenplan ----------
 const OFFER_PICKS = ['Hähnchen', 'Pute', 'Rinderhack', 'Hackfleisch', 'Rind', 'Lachs', 'Bratwurst', 'Kartoffeln', 'Paprika', 'Tomaten', 'Zucchini', 'Brokkoli', 'Champignons', 'Spargel', 'Erdbeeren', 'Mozzarella', 'Feta', 'Halloumi', 'Hackfleisch gemischt'];
-const stores = () => [...state.settings.stores.map((x) => [x.name, x.url]), ['marktguru (alle Prospekte)', 'https://www.marktguru.de/']];
+const stores = (plan) => [...state.settings.stores.filter((x) => !plan || S.weekStores(plan).includes(x.name)).map((x) => [x.name, x.url]), ['marktguru (alle Prospekte)', 'https://www.marktguru.de/']];
+let swapFrom = null; // {week, i}: Tag, dessen Rezept gerade getauscht wird
 const meal = () => state.settings.meal || 'Mittagessen';
 
 route('/week', async () => {
@@ -85,13 +87,17 @@ route('/week', async () => {
         <span>Budget: <button class="chip" id="budget">${plan.budget ? euro(plan.budget) : 'ohne'}</button></span>
         <span>Geschätzt: <b class="${plan.budget && cost > plan.budget ? 'over' : ''}">${euro(cost)}</b></span>
       </div>
-      <div class="field" style="margin-top:12px"><span>🏷️ Angebote diese Woche</span>
-        <div class="chips">${plan.offers.map((o, i) => `<button class="chip toggle on" data-offer="${i}">${esc(o)}${plan.offerStore?.[o.toLowerCase()] ? ` · ${esc(plan.offerStore[o.toLowerCase()])}` : ''} ✕</button>`).join('')}<button class="chip" id="add-offer">＋ Angebot</button></div>
+      <div class="field" style="margin-top:12px"><span>🏪 Einkaufen bei</span>
+        <div class="chips" id="wk-st">${state.settings.stores.length ? S.weekStores(plan).map((n) => `<button class="chip toggle on" data-wst>${esc(n)}</button>`).join('') + '<button class="chip" data-wst>✏️ Märkte</button>' : '<a class="chip" href="#/settings">＋ Märkte wählen</a>'}</div>
+      </div>
+      <div class="field"><span>🏷️ Angebote diese Woche</span>
+        <div class="chips">${plan.offers.map((o, i) => { const m = plan.offerStore?.[o.toLowerCase()]; const on = !m || S.weekStores(plan).includes(m); return `<button class="chip toggle ${on ? 'on' : ''}" data-offer="${i}" ${on ? '' : 'title="Markt ist diese Woche nicht ausgewählt" style="opacity:.55"'}>${esc(o)}${m ? ` · ${esc(m)}` : ''} ✕</button>`; }).join('')}<button class="chip" id="add-offer">＋ Angebot</button></div>
       </div>
       <a class="list-row" href="#/pantry" style="padding:10px 0;margin-bottom:8px"><span class="ic">🧺</span><span class="grow"><b>Was ist noch da?</b><small>${pantrySummary()}</small></span><span class="chev">›</span></a>
       <button class="btn primary big block" id="plan">${planned ? '🎲 Woche neu vorschlagen' : '🎲 Woche planen'}</button>
       <p class="hint center" style="margin:8px 0 0">Festgehaltene Tage (🔒) bleiben beim Neu-Vorschlagen.</p>
     </section>
+    ${swapFrom?.week === mon ? `<div class="banner warn swap-banner"><span>⇅ Tag antippen, mit dem <b>${esc(S.dayName(plan.days[swapFrom.i].date))}</b> getauscht werden soll</span><button class="btn small" id="swap-x">Abbrechen</button></div>` : ''}
     ${plan.days.map((d, i) => dayCard(plan, d, i, today)).join('')}
     <a class="btn block" href="#/shop?w=${mon}">🛒 Einkaufsliste für diese Woche</a>`,
     async mount(root) {
@@ -103,6 +109,27 @@ route('/week', async () => {
         await S.savePlan(mon); refresh();
       });
       $('#add-offer', root).addEventListener('click', () => addOffers(plan));
+      $$('[data-wst]', root).forEach((b) => b.addEventListener('click', () => pickWeekStores(plan)));
+      // Tage tauschen: ⇅ antippen, dann den Ziel-Tag antippen (am Computer auch per Ziehen)
+      const doSwap = async (a, b) => {
+        swapFrom = null;
+        if (a === b) return go(`/week?w=${mon}&keep=1`, true);
+        S.swapDays(plan, a, b); await S.savePlan(mon);
+        const warn = [a, b].map((i) => plan.days[i]).filter((d) => { const r = d.recipeId && state.byId[d.recipeId]; return r && (!P.fit(r, P.personsOf(d.persons)) || r.time > (S.isWeekend(d.date) ? state.settings.maxWeekend : state.settings.maxWeekday)); });
+        toast(`${S.dayName(plan.days[a].date)} ⇄ ${S.dayName(plan.days[b].date)} getauscht${warn.length ? ' – ⚠️ bitte prüfen (Zeit/Personen)' : ''}`, warn.length ? 3500 : 2200);
+        go(`/week?w=${mon}&keep=1`, true);
+      };
+      $('#swap-x', root)?.addEventListener('click', () => { swapFrom = null; go(`/week?w=${mon}&keep=1`, true); });
+      if (swapFrom?.week === mon) {
+        $$('.day', root).forEach((el) => el.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); doSwap(swapFrom.i, +el.dataset.i); }, true));
+      } else swapFrom = null;
+      $$('.day[draggable]', root).forEach((el) => {
+        el.addEventListener('dragstart', (e) => { e.dataTransfer.setData('text/plain', el.dataset.i); e.dataTransfer.effectAllowed = 'move'; el.classList.add('dragging'); });
+        el.addEventListener('dragend', () => el.classList.remove('dragging'));
+        el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('drop'); });
+        el.addEventListener('dragleave', () => el.classList.remove('drop'));
+        el.addEventListener('drop', (e) => { e.preventDefault(); const from = +e.dataTransfer.getData('text/plain'); if (Number.isInteger(from)) doSwap(from, +el.dataset.i); });
+      });
       $$('[data-offer]', root).forEach((b) => b.addEventListener('click', async () => { const [o] = plan.offers.splice(+b.dataset.offer, 1); if (plan.offerStore) delete plan.offerStore[o.toLowerCase()]; await S.savePlan(mon); refresh(); }));
       $('#plan', root).addEventListener('click', async () => {
         await refreshWeather();
@@ -123,11 +150,13 @@ route('/week', async () => {
           }
           await S.savePlan(mon); go(`/week?w=${mon}&keep=1`, true);
         }));
+        $('[data-swap]', el)?.addEventListener('click', () => { swapFrom = { week: mon, i }; toast('Jetzt den Tag antippen, mit dem getauscht werden soll'); go(`/week?w=${mon}&keep=1`, true); });
         $('[data-lock]', el)?.addEventListener('click', async () => { d.locked = !d.locked; await S.savePlan(mon); go(`/week?w=${mon}&keep=1`, true); });
         $('[data-new]', el)?.addEventListener('click', async () => { await refreshWeather(); P.suggestDay(plan, i); d.locked = false; await S.savePlan(mon); go(`/week?w=${mon}&keep=1`, true); });
         $('[data-style]', el)?.addEventListener('click', () => pickStyle(plan, i));
         $('[data-style-x]', el)?.addEventListener('click', async () => { delete d.style; if (!d.locked) P.suggestDay(plan, i); await S.savePlan(mon); go(`/week?w=${mon}&keep=1`, true); });
         $('[data-more]', el)?.addEventListener('click', () => openMenu([
+          { icon: '⇅', label: 'Mit anderem Tag tauschen', onClick: () => { swapFrom = { week: mon, i }; go(`/week?w=${mon}&keep=1`, true); } },
           { icon: '🧭', label: 'Richtung vorgeben (z. B. Italienisch)', onClick: () => pickStyle(plan, i) },
           { icon: '📋', label: 'Aus Vorschlagsliste wählen', onClick: () => go(`/pick?w=${mon}&d=${i}`) },
           d.skip ? { icon: '🍽️', label: 'Doch kochen', onClick: async () => { d.skip = false; await S.savePlan(mon); refresh(); } }
@@ -152,7 +181,7 @@ function dayCard(plan, d, i, today) {
   else if (!d.persons.length) mealHtml = `<div class="meal"><span class="emo">🙈</span><div class="grow"><small>Niemand da – oben antippen, wer mitisst.</small></div></div>`;
   else if (!r) mealHtml = `<div class="meal"><span class="emo">🍽️</span><div class="grow"><small>Noch nichts geplant</small></div><div class="acts"><button class="icon-btn" data-new aria-label="Vorschlagen">🎲</button><button class="icon-btn" data-more aria-label="Mehr">⋯</button></div></div>`;
   else {
-    const ctx = P.score(r, { date: d.date, persons: d.persons, offers: plan.offers, ignoreTime: true });
+    const ctx = P.score(r, { date: d.date, persons: d.persons, offers: S.activeOffers(plan), ignoreTime: true });
     const why = (ctx?.why || []).filter(([t]) => t !== 'mit Ersatz-Portion');
     const f = P.fit(r, P.personsOf(d.persons));
     const altNames = f?.alt.length ? P.personsOf(f.alt).map((p) => p.name).join(', ') : '';
@@ -169,9 +198,12 @@ function dayCard(plan, d, i, today) {
         <button class="icon-btn" data-more aria-label="Mehr">⋯</button>
       </div></div>`;
   }
-  return `<section class="day ${d.date === today ? 'today' : ''} ${d.date < today ? 'past' : ''}" data-i="${i}">
+  const swapping = swapFrom?.week === plan.week;
+  const canDrag = !swapping && (r || d.skip) && !matchMedia('(pointer: coarse)').matches;
+  return `<section class="day ${d.date === today ? 'today' : ''} ${d.date < today ? 'past' : ''} ${swapping ? (swapFrom.i === i ? 'swap-src' : 'swap-target') : ''}" data-i="${i}" ${canDrag ? 'draggable="true"' : ''}>
     <div class="day-head"><b>${S.dayName(d.date)}</b> ${S.fmtDay(d.date)}${S.isWeekend(d.date) ? ' · mehr Zeit' : ''}
-      ${wx ? `<span class="wx" title="${attr(wxText(wx.code))}">${wxIcon(wx.code)} ${wx.tmax}° · ${wx.rain}% 💧</span>` : ''}</div>
+      ${wx ? `<span class="wx" title="${attr(wxText(wx.code))}">${wxIcon(wx.code)} ${wx.tmax}° · ${wx.rain}% 💧</span>` : ''}
+      ${r || d.skip ? `<button class="icon-btn mini swap-btn" data-swap aria-label="Mit anderem Tag tauschen" title="Mit anderem Tag tauschen">⇅</button>` : ''}</div>
     ${d.skip ? '' : `<div class="day-people">${state.persons.map((p) => personChip(p, d.persons.includes(p.id))).join('')}${d.style ? `<button class="chip small toggle on" data-style-x title="Vorgabe entfernen">${styleIcon(d.style)} ${esc(styleLabel(d.style, state.settings.customStyles))} ✕</button>` : `<button class="chip small" data-style title="Richtung vorgeben">🧭 Richtung</button>`}</div>`}
     ${mealHtml}
   </section>`;
@@ -179,11 +211,11 @@ function dayCard(plan, d, i, today) {
 
 function addOffers(plan) {
   const have = new Set(plan.offers.map((x) => x.toLowerCase()));
-  const st = state.settings.stores;
+  const st = state.settings.stores.filter((x) => S.weekStores(plan).includes(x.name));
   modal({
     title: 'Was ist im Angebot?',
     body: `
-      ${st.length ? `<p class="hint">Prospekte ansehen: ${stores().map(([n, u]) => u ? `<a href="${attr(u)}" target="_blank" rel="noopener">${esc(n)}</a>` : esc(n)).join(' · ')}</p>
+      ${st.length ? `<p class="hint">Prospekte ansehen: ${stores(plan).map(([n, u]) => u ? `<a href="${attr(u)}" target="_blank" rel="noopener">${esc(n)}</a>` : esc(n)).join(' · ')}</p>
       <div class="field"><span>Bei welchem Markt?</span><div class="chips" id="ao-st">${st.map((x, i) => `<button class="chip toggle ${i === 0 ? 'on' : ''}" data-st="${attr(x.name)}">${esc(x.name)}</button>`).join('')}</div></div>` : ''}
       <div class="chips" id="ao-w">${OFFER_PICKS.filter((p) => !have.has(p.toLowerCase())).map((p) => `<button class="chip toggle" data-w="${attr(p)}">${esc(p)}</button>`).join('')}</div>
       <label class="field"><span>Oder eintippen (mehrere mit Komma)</span><input class="input" id="aw-in" placeholder="z. B. Lachs, Spargel"></label>
@@ -208,6 +240,30 @@ function addOffers(plan) {
   });
 }
 
+/** Märkte für diese Woche wählen (mehrere möglich). Gilt auch für die folgenden neuen Wochen. */
+function pickWeekStores(plan) {
+  const all = state.settings.stores;
+  const cur = new Set(S.weekStores(plan));
+  modal({
+    title: 'Wo kauft ihr diese Woche ein?',
+    body: `<p class="hint">Mehrere Märkte antippen. Angebote dieser Märkte fließen in die Vorschläge ein, der Einkaufszettel wird danach sortiert.</p>
+      <div class="chips" id="ws">${all.map((x) => `<button class="chip toggle ${cur.has(x.name) ? 'on' : ''}" data-n="${attr(x.name)}">${esc(x.name)}</button>`).join('')}</div>
+      <p class="hint">Weitere Märkte (z. B. Hit, Globus, Rewe …) unter <a href="#/settings">⚙️ Mehr → Märkte</a> hinzufügen.</p>`,
+    actions: [{ label: 'Abbrechen' }, {
+      label: 'Übernehmen', primary: true, onClick: async (w) => {
+        const sel = $$('#ws .chip.on', w).map((b) => b.dataset.n);
+        if (!sel.length) { toast('Mindestens einen Markt wählen'); return false; }
+        plan.stores = sel;
+        await S.savePlan(plan.week);
+        const off = (plan.offers || []).length - S.activeOffers(plan).length;
+        toast(off ? `Gespeichert – ${off} Angebot(e) anderer Märkte werden ignoriert. Tipp: Woche neu vorschlagen` : 'Gespeichert – Tipp: Woche neu vorschlagen', 3000);
+        refresh();
+      },
+    }],
+    onMount(w) { $$('#ws .chip', w).forEach((b) => b.addEventListener('click', () => b.classList.toggle('on'))); },
+  });
+}
+
 /** Richtung für einen Tag dieser Woche vorgeben (wird nicht in die nächste Woche übernommen) */
 function pickStyle(plan, i) {
   const d = plan.days[i];
@@ -215,7 +271,7 @@ function pickStyle(plan, i) {
   const base = P.candidates(plan, i, { ignoreTime: true, noStyle: true });
   const count = (key) => key === 'reste' ? base.filter((x) => P.pantryHits(x.r).length).length : base.filter((x) => matchStyle(x.r, key, custom)).length;
   const btn = (key, label, icon) => { const n = count(key); return `<button class="chip ${d.style === key ? 'toggle on' : ''}" data-k="${attr(key)}" ${n ? '' : 'disabled style="opacity:.4"'}>${icon} ${esc(label)} <small>(${n})</small></button>`; };
-  const groups = [['Küche', ['italienisch', 'asiatisch', 'deutsch', 'mexikanisch', 'orientalisch']], ['Art', ['suppe', 'salat', 'auflauf', 'pfanne', 'nudeln', 'kartoffeln', 'reis', 'grill']], ['Sonst', ['veggie', 'fleisch', 'fisch', 'schnell', 'leicht', 'deftig', 'kinder', 'reste']]];
+  const groups = [['Küche', ['italienisch', 'asiatisch', 'deutsch', 'mexikanisch', 'orientalisch']], ['Art', ['suppe', 'salat', 'auflauf', 'pfanne', 'nudeln', 'kartoffeln', 'reis', 'grill']], ['Ernährung', ['lowcarb', 'veggie', 'fleisch', 'fisch', 'leicht']], ['Sonst', ['schnell', 'deftig', 'kinder', 'reste']]];
   modal({
     title: `Richtung für ${S.dayName(d.date)}`,
     body: `<p class="hint">Gilt nur für diesen Tag in dieser Woche. In Klammern: so viele Rezepte passen gerade.</p>
@@ -388,14 +444,14 @@ route('/recipes', () => {
     html: `
     <input class="input search" id="q" placeholder="🔍 Rezept oder Zutat suchen …" value="${attr(filt.q)}">
     <div class="chips" id="fp"><button class="chip toggle ${!filt.protein ? 'on' : ''}" data-p="">Alle</button>${pros.map(([k, p]) => `<button class="chip toggle ${filt.protein === k ? 'on' : ''}" data-p="${k}">${p.icon} ${p.label}</button>`).join('')}</div>
-    <div class="chips" id="ft">${[['', 'Alle'], ['schnell', '⚡ schnell'], ['grill', '🔥 Grill'], ['leicht', '🥗 leicht'], ['suppe', '🍲 Suppe'], ['deftig', '🍖 deftig'], ['wochenende', '⏳ Wochenende'], ['own', '✍️ eigene']].map(([k, l]) => `<button class="chip toggle ${filt.tag === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
+    <div class="chips" id="ft">${[['', 'Alle'], ['schnell', '⚡ schnell'], ['grill', '🔥 Grill'], ['leicht', '🥗 leicht'], ['suppe', '🍲 Suppe'], ['lowcarb', '🥑 Low Carb'], ['deftig', '🍖 deftig'], ['wochenende', '⏳ Wochenende'], ['own', '✍️ eigene']].map(([k, l]) => `<button class="chip toggle ${filt.tag === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
     <select class="input" id="fd" style="margin-bottom:12px"><option value="">Alle Geräte</option>${Object.entries(DEVICES).map(([k, l]) => `<option value="${k}" ${filt.device === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
     <div class="card" style="padding:0" id="list"></div>`,
     mount(root) {
       const draw = () => {
         const q = filt.q.toLowerCase();
         const res = state.recipes.filter((r) => (!filt.protein || r.protein === filt.protein)
-          && (!filt.tag || (filt.tag === 'own' ? r.source === 'own' : r.tags.includes(filt.tag)))
+          && (!filt.tag || (filt.tag === 'own' ? r.source === 'own' : filt.tag === 'lowcarb' ? matchStyle(r, 'lowcarb') : r.tags.includes(filt.tag)))
           && (!filt.device || r.devices.includes(filt.device))
           && (!q || r.title.toLowerCase().includes(q) || r.ing.some((i) => i.name.toLowerCase().includes(q))));
         $('#list', root).innerHTML = res.slice(0, 400).map((r) => `<a class="list-row" href="#/recipe/${r.id}"><span class="ic">${emoji(r)}</span><span class="grow"><b>${esc(r.title)}</b><small>⏱ ${r.time} Min · ${COST_LABEL[r.cost]}${r.variant ? ' · 🌱 mit Veggie-Ersatz' : ''}${state.favs.includes(r.id) ? ' · ❤️' : ''}${state.dislikes.includes(r.id) ? ' · 👎' : ''}</small></span><span class="chev">›</span></a>`).join('') || '<p class="empty">Nichts gefunden.</p>';
@@ -412,7 +468,7 @@ route('/recipes', () => {
 // ---------- Einkaufsliste ----------
 // Einkaufszettel nach Markt: Woche-Zuordnung > Angebot > gemerkte Zuordnung > Standardmarkt
 function storeOf(it, plan) {
-  const st = state.settings.stores.map((x) => x.name);
+  const st = S.weekStores(plan);
   if (!st.length) return '';
   const n = it.name.toLowerCase();
   const ok = (x) => (x && st.includes(x) ? x : null);
@@ -427,7 +483,7 @@ route('/shop', () => {
   const onlyRest = query().rest !== '0';
   const from = onlyRest && mon === S.mondayOf() ? todayKey() : null;
   const items = P.shoppingList(plan, from);
-  const stNames = state.settings.stores.map((x) => x.name);
+  const stNames = S.weekStores(plan);
   const byStore = stNames.length > 0 && state.settings.shopBy !== 'cat';
   const covered = items.filter((it) => it.covered && !plan.have?.[it.key]);
   const buy = items.filter((it) => !covered.includes(it));
@@ -509,10 +565,10 @@ async function shareList(items, plan, byStore) {
   const byCat = (list) => { for (const c of CAT_ORDER) { const g = list.filter((i) => i.cat === c); if (g.length) { lines.push(`${CAT_NAMES[c]}:`); g.forEach((i) => lines.push(line(i))); } } };
   const normal = open.filter((i) => !i.pantry), spices = open.filter((i) => i.pantry);
   if (byStore) {
-    for (const s of state.settings.stores) {
-      const g = normal.filter((i) => storeOf(i, plan) === s.name);
+    for (const name of S.weekStores(plan)) {
+      const g = normal.filter((i) => storeOf(i, plan) === name);
       if (!g.length) continue;
-      lines.push(`\n🏪 ${s.name.toUpperCase()}`); byCat(g);
+      lines.push(`\n🏪 ${name.toUpperCase()}`); byCat(g);
     }
   } else { lines.push(''); byCat(normal); }
   if (spices.length) { lines.push('\nVorrat prüfen:'); spices.forEach((i) => lines.push(line(i))); }
@@ -592,7 +648,7 @@ function bindStores(root, s, redraw) {
     b.classList.toggle('on'); await S.saveSettings();
   }));
   $('#st-add', root).addEventListener('click', async () => {
-    const name = await promptDlg('Name des Marktes', '', 'z. B. Hit, Wasgau, Bioladen'); if (!name) return;
+    const name = await promptDlg('Name des Marktes', '', 'z. B. Bioladen, Hofladen, Metzgerei'); if (!name) return;
     const url = await promptDlg('Link zu den Angeboten (optional)', 'https://', 'https://…');
     s.stores.push({ name, url: url && url !== 'https://' ? url : '' }); await S.saveSettings(); redraw();
   });
@@ -751,7 +807,7 @@ route('/settings', () => {
       <a class="list-row" href="#/setup"><span class="ic">🧭</span><span class="grow"><b>Einrichtung noch mal durchgehen</b></span><span class="chev">›</span></a>
       <button class="list-row danger" id="reset"><span class="ic">🗑️</span><span class="grow">Alles zurücksetzen</span></button>
     </div>
-    <p class="hint center">Rezept-App Familie ${VERSION} · ${state.recipes.length} Rezepte · Alle Daten bleiben auf diesem Gerät.</p>`,
+    <p class="hint center">${esc(CONFIG.name)} ${VERSION} · ${state.recipes.length} Rezepte · Alle Daten bleiben auf diesem Gerät.</p>`,
     keepScroll: true,
     mount(root) {
       bindHousehold(root, s); bindDevices(root, s); bindPlace(root, s);
@@ -1008,7 +1064,7 @@ route('/own/:id', ({ id }) => {
 // ---------- Backup ----------
 async function exportBackup() {
   await S.setBackupDone();
-  await shareFile(`RezeptApp-Familie-Backup_${todayKey()}.json`, JSON.stringify(S.backupData()), 'application/json', 'Backup der Rezept-App');
+  await shareFile(`${CONFIG.backupFile}_${todayKey()}.json`, JSON.stringify(S.backupData()), 'application/json', 'Backup der Rezept-App');
   toast('Backup erstellt'); refresh();
 }
 async function importBackup() {
@@ -1035,7 +1091,7 @@ if ('serviceWorker' in navigator) {
     b.querySelector('button').onclick = () => { nw.postMessage('skip'); };
     document.body.appendChild(b);
   };
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((reg) => {
+  navigator.serviceWorker.register('sw.js?c=' + encodeURIComponent(CONFIG.cache), { updateViaCache: 'none' }).then((reg) => {
     offer(reg.waiting); // Update schon geladen, aber noch nicht aktiviert (z. B. Knopf beim letzten Mal nicht getippt)
     reg.addEventListener('updatefound', () => {
       const nw = reg.installing;
