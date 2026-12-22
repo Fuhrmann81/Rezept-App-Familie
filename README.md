@@ -4,6 +4,12 @@ Jede Woche passende Rezepte – für **jeden Haushalt** einstellbar. Wochenplan 
 Läuft im Browser und lässt sich auf iPhone, iPad und Android wie eine App installieren.
 **Kein Konto, keine Anmeldung: Alle Daten bleiben auf dem jeweiligen Gerät.**
 
+## Neu in Version 2.3
+
+- **Rezept per Link:** Unter „Eigenes Rezept“ (＋ bei den Rezepten oder unter ⚙️ Mehr) einen Link einfügen, z. B. von Chefkoch, REWE oder Lecker. Name, Zutaten, Zubereitung, Zeit und Personenzahl werden ins Formular übernommen, du prüfst und speicherst. Der Link zum Original bleibt beim Rezept.
+- **Rezept per Foto:** Ein Rezept aus Kochbuch oder Zeitschrift abfotografieren, der Text wird ausgelesen und eingetragen, auch wenn Zutaten und Zubereitung nebeneinander stehen. Bis zu 4 Bilder bleiben beim Rezept, z. B. auch ein Foto vom fertigen Essen.
+- **Rezept als Text:** Kopierten Rezepttext einfügen, die App sortiert Zutaten und Schritte.
+
 ## Neu in Version 2.2
 
 - **Mehrere Märkte pro Woche:** Im Wochenplan unter „🏪 Einkaufen bei“ die Märkte dieser Woche antippen (z. B. Aldi Süd + Hit). Nur deren Angebote fließen in die Vorschläge ein, der Einkaufszettel wird nach diesen Märkten sortiert. Die Auswahl wird für die nächste Woche übernommen.
@@ -43,7 +49,7 @@ Wer schon Daten hat (z. B. Backup der ersten Rezept-App oder von einem anderen G
 | **Rezept** | Zutaten für die Runde, Schritt-für-Schritt, Kochmodus (Bildschirm bleibt an), teilen |
 | **Einkaufsliste** | Nach Markt und darin nach Abteilung sortiert (oder nur nach Abteilung). Angebote landen beim Markt, bei dem sie eingetragen wurden, der Rest beim Standardmarkt. Mit ⇄ umsortieren, die App merkt sich das (z. B. „Hackfleisch immer Lidl“). Abhaken, eigene Einträge, teilen |
 | **Favoriten** | ❤️ Favoriten, ⭐ Bewertung pro Person, 👎 „nicht so gut geschmeckt“ (wird nicht mehr vorgeschlagen), zuletzt gekocht |
-| **Eigene Rezepte** | Per Formular anlegen (Rezept für beliebig viele Personen, wird umgerechnet) oder als Text einfügen – auch mehrere auf einmal |
+| **Eigene Rezepte** | Per 🔗 Link, 📷 Foto, kopiertem Text oder Formular anlegen (Rezept für beliebig viele Personen, wird umgerechnet). Mit Bildern und Link zum Original |
 | **Daten** | Backup exportieren/laden, z. B. für ein zweites Gerät |
 
 ## Einrichtung auf GitHub (einmalig)
@@ -64,6 +70,8 @@ Die App nutzt eine eigene Datenbank und eigene Offline-Dateien, sie kommt der er
 
 ## Grenzen (ehrlich)
 
+- **Rezept per Link** klappt bei den meisten Rezeptseiten, aber nicht bei allen (z. B. hinter Bezahlschranken). Die Adresse geht zum Auslesen an den kostenlosen Dienst [Jina Reader](https://jina.ai/reader), weil ein Browser fremde Seiten nicht direkt lesen darf. Klappt es nicht: Text kopieren und einfügen.
+- **Fotos** werden nur auf dem Gerät ausgelesen (beim ersten Mal werden ca. 5 MB geladen). Gedruckter Text klappt gut, Handschrift meist nicht.
 - **Allergien** werden über Zutatennamen erkannt. Das ersetzt nicht den Blick auf die Packung (versteckte Zutaten, Spuren).
 - **Angebote** werden nicht automatisch geladen: Die Märkte bieten keine offizielle Schnittstelle. Die App verlinkt die Prospekte, die Angebote tippt man in Sekunden an. Falls ein Prospekt-Link nicht mehr stimmt: unter Mehr → Märkte mit ✏️ ändern.
 - **Kosten** sind grobe Schätzungen pro Portion (günstig ≈ 1,80 €, mittel ≈ 3 €, teurer ≈ 4,50 €).
